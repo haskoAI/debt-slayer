@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Debt Slayer is dark-first. These are the dark tokens. */
+    --background: 222 30% 6%;
+    --foreground: 210 20% 96%;
+
+    --card: 222 26% 9%;
+    --card-foreground: 210 20% 96%;
+
+    --primary: 160 84% 39%; /* emerald-500-ish */
+    --primary-foreground: 160 100% 6%;
+
+    --secondary: 222 20% 16%;
+    --secondary-foreground: 210 20% 92%;
+
+    --muted: 222 18% 14%;
+    --muted-foreground: 215 16% 60%;
+
+    --accent: 263 70% 60%; /* violet */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 222 20% 18%;
+    --input: 222 20% 18%;
+    --ring: 160 84% 39%;
+
+    --radius: 1rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: dark;
+    /* Stop iOS auto-inflating text and remove the 300ms tap delay / double-tap zoom. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    background-image:
+      radial-gradient(60% 50% at 50% -10%, rgba(16, 185, 129, 0.12), transparent 60%),
+      radial-gradient(40% 40% at 90% 10%, rgba(124, 58, 237, 0.1), transparent 60%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    /* No rubber-band / pull-to-refresh bounce — feels native in standalone. */
+    overscroll-behavior-y: none;
+  }
+  /* Kill the grey/blue tap flash on touch; we use our own :active states. */
+  a,
+  button,
+  [role="button"],
+  input,
+  textarea,
+  label,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Hide scrollbars on the mobile feed while keeping scroll. */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@layer components {
+  /* Frosted glass card — the signature surface of the app. */
+  .glass {
+    @apply border border-white/10 bg-white/[0.04] backdrop-blur-xl;
+  }
+  .glass-strong {
+    @apply border border-white/10 bg-white/[0.07] backdrop-blur-2xl;
+  }
+  .card-surface {
+    @apply rounded-3xl border border-white/10 bg-card/70 backdrop-blur-xl;
+  }
+  .text-gradient {
+    @apply bg-brand-gradient bg-clip-text text-transparent;
+  }
+  .shimmer {
+    @apply relative overflow-hidden;
+  }
+  .shimmer::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent;
+    animation: shimmer 1.6s infinite;
+  }
+}
+
+/* Numeric values look better tabular. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

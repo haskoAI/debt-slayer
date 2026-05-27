@@ -1,0 +1,275 @@
+// Debt Slayer — Prisma schema (PostgreSQL / Supabase).
+// The app runs in demo mode without a DB; this is the production data layer.
+//
+// Migrate:   npx prisma migrate dev --name init
+// Push:      npx prisma db push
+// Seed:      npx prisma db seed
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum DebtType {
+  CREDIT_CARD
+  LOAN
+  STUDENT
+  MORTGAGE
+  AUTO
+  MEDICAL
+  OTHER
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum SpendingCategory {
+  GROCERIES
+  DINING
+  TRANSPORT
+  HOUSING
+  UTILITIES
+  ENTERTAINMENT
+  SHOPPING
+  HEALTH
+  SUBSCRIPTIONS
+  DEBT_PAYMENT
+  SAVINGS
+  INCOME
+  OTHER
+}
+
+enum GoalType {
+  SAVINGS
+  EMERGENCY_FUND
+  INVESTMENT
+  PURCHASE
+  DEBT_FREE
+}
+
+enum AchievementCategory {
+  DEBT
+  SAVINGS
+  STREAK
+  LEARNING
+  MILESTONE
+}
+
+enum FeedKind {
+  TIP
+  BOOK
+  INVESTING
+  MINDSET
+  CHALLENGE
+}
+
+enum ChatRole {
+  user
+  assistant
+  system
+}
+
+enum NotificationKind {
+  INFO
+  WARNING
+  SUCCESS
+  MOTIVATION
+}
+
+// ─────────────────────────── Models ──────────────────────────
+
+model User {
+  id             String   @id @default(uuid()) // matches Supabase auth.users.id
+  email          String   @unique
+  name           String
+  avatarUrl      String?
+  level          Int      @default(1)
+  xp             Int      @default(0)
+  xpToNext       Int      @default(500)
+  monthlyIncome  Float    @default(0)
+  currency       String   @default("USD")
+  onboarded      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  debts          Debt[]
+  transactions   Transaction[]
+  goals          Goal[]
+  achievements   UserAchievement[]
+  messages       AiMessage[]
+  notifications  Notification[]
+  feedActivity   FeedActivity[]
+  streak         Streak?
+
+  @@map("users")
+}
+
+model Debt {
+  id              String   @id @default(uuid())
+  userId          String
+  name            String
+  type            DebtType @default(CREDIT_CARD)
+  balance         Float
+  originalBalance Float
+  apr             Float
+  minPayment      Float
+  dueDay          Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("debts")
+}
+
+model Transaction {
+  id        String           @id @default(uuid())
+  userId    String
+  type      TransactionType
+  category  SpendingCategory @default(OTHER)
+  amount    Float
+  merchant  String
+  note      String?
+  date      DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("transactions")
+}
+
+model Goal {
+  id                  String   @id @default(uuid())
+  userId              String
+  name                String
+  type                GoalType @default(SAVINGS)
+  targetAmount        Float
+  currentAmount       Float    @default(0)
+  targetDate          DateTime
+  monthlyContribution Float    @default(0)
+  emoji               String   @default("🎯")
+  milestones          Json     @default("[]")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("goals")
+}
+
+// Catalogue of all achievements (global), joined to users via UserAchievement.
+model Achievement {
+  id          String              @id @default(uuid())
+  key         String              @unique
+  title       String
+  description String
+  emoji       String
+  category    AchievementCategory
+  xp          Int                 @default(0)
+
+  users UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String      @id @default(uuid())
+  userId        String
+  achievementId String
+  unlocked      Boolean     @default(false)
+  unlockedAt    DateTime?
+  progress      Float       @default(0)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+model AiMessage {
+  id        String   @id @default(uuid())
+  userId    String
+  role      ChatRole
+  content   String
+  agent     String? // coach | debt | spending | motivation
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("ai_messages")
+}
+
+model Streak {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  current     Int      @default(0)
+  longest     Int      @default(0)
+  lastCheckIn DateTime @default(now())
+  history     Json     @default("[]")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("streaks")
+}
+
+// Global content for the Daily Money Feed.
+model DailyFeed {
+  id          String   @id @default(uuid())
+  kind        FeedKind
+  title       String
+  body        String
+  author      String?
+  source      String?
+  readMinutes Int      @default(1)
+  accent      String   @default("from-emerald-500 to-teal-600")
+  likes       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  activity FeedActivity[]
+
+  @@map("daily_feed")
+}
+
+// Per-user like/save state for feed items.
+model FeedActivity {
+  id        String   @id @default(uuid())
+  userId    String
+  feedId    String
+  liked     Boolean  @default(false)
+  saved     Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feed DailyFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, feedId])
+  @@map("feed_activity")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  kind      NotificationKind @default(INFO)
+  title     String
+  body      String
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@map("notifications")
+}
